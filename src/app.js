@@ -122,6 +122,9 @@ app.post('/api/upload-files', upload.array('files', 10), async (req, res) => {
         // Preparar información de archivos
         const fileNames = req.files.map(file => file.filename);
         const specsObj = JSON.parse(specifications);
+        
+        // Extraer comentarios (pueden estar vacíos)
+        const comentarios = specsObj.comentarios || '';
 
         // Crear pedido con archivos
         const order = await OrderService.createOrderWithFiles({
@@ -144,7 +147,7 @@ app.post('/api/upload-files', upload.array('files', 10), async (req, res) => {
             conversation.phone_number,
             {
                 files: fileNames,
-                specifications: Object.entries(specsObj).map(([key, value]) => `${key}: ${value}`).join(', ')
+                comentarios: comentarios
             }
         );
 
@@ -165,30 +168,59 @@ app.post('/api/upload-files', upload.array('files', 10), async (req, res) => {
 // Endpoint para que el trabajador apruebe/rechace pedidos
 app.post('/api/orders/:id/review', async (req, res) => {
     try {
-        const { reviewStatus, comment } = req.body;
+        const { reviewStatus, cost, comment, rejectReason } = req.body;
         const orderId = req.params.id;
+        
+        console.log(`--- REVISIÓN DE PEDIDO #${orderId} ---`);
+        console.log('Review Status:', reviewStatus);
+        console.log('Cost:', cost);
+        console.log('Comment:', comment);
+        console.log('Reject Reason:', rejectReason);
         
         const OrderService = require('./services/orderService');
         
-        // Actualizar estado de revisión
-        await OrderService.updateWorkerReview(orderId, reviewStatus, comment);
-        
-        // Obtener datos del pedido para enviar notificación
+        // Obtener datos del pedido actual
         const order = await OrderService.getOrderById(orderId);
         
-        if (order) {
-            // Enviar notificación de aprobación/rechazo
-            await chatbotController.sendReviewNotification(
+        if (!order) {
+            return res.status(404).json({ error: 'Pedido no encontrado' });
+        }
+
+        if (reviewStatus === 'aceptado') {
+            // ACEPTAR: Actualizar con costo y cambiar estado
+            await OrderService.updateOrderReview(orderId, 'aceptado', cost, comment);
+            
+            // Enviar mensaje de aceptación con cotización al cliente
+            await chatbotController.sendAcceptanceMessage(
                 order.phone_number,
-                orderId,
-                reviewStatus,
-                comment
+                {
+                    orderId: orderId,
+                    cost: cost,
+                    comment: comment,
+                    serviceType: order.service_type,
+                    files: order.uploaded_files ? JSON.parse(order.uploaded_files) : [],
+                    specifications: order.specifications
+                }
+            );
+            
+        } else if (reviewStatus === 'rechazado') {
+            // RECHAZAR: Actualizar estado y permitir resubida
+            await OrderService.updateOrderReview(orderId, 'rechazado', null, rejectReason);
+            
+            // Enviar mensaje de rechazo con opción de resubir
+            await chatbotController.sendRejectionMessage(
+                order.phone_number,
+                {
+                    orderId: orderId,
+                    rejectReason: rejectReason
+                }
             );
         }
         
         res.json({ success: true });
+        
     } catch (error) {
-        console.error('Error actualizando revisión:', error);
+        console.error('Error en revisión de pedido:', error);
         res.status(500).json({ error: error.message });
     }
 });
@@ -206,8 +238,13 @@ app.get('/api/orders/pending', async (req, res) => {
 
 app.post('/api/orders/:id/update', async (req, res) => {
     try {
-        const { status, comment, estimatedTime } = req.body;
+        const { status, comment, estimatedTime, workerAction } = req.body;
         const orderId = req.params.id;
+        
+        console.log(`--- ACTUALIZACIÓN DE PEDIDO #${orderId} ---`);
+        console.log('Status:', status);
+        console.log('Comment:', comment);
+        console.log('Worker Action:', workerAction);
         
         const OrderService = require('./services/orderService');
         
@@ -218,13 +255,22 @@ app.post('/api/orders/:id/update', async (req, res) => {
         const order = await OrderService.getOrderById(orderId);
         
         if (order) {
-            // Enviar notificación al cliente
-            const message = await chatbotController.generateStatusUpdateMessage(order, status, comment, estimatedTime);
-            await chatbotController.sendWhatsAppMessage(order.phone_number, message);
+            if (status === 'terminado' && workerAction === 'complete') {
+                // Caso específico: pedido terminado -> enviar mensaje de pago
+                await chatbotController.sendOrderCompletedMessage(
+                    order.phone_number,
+                    { comment: comment }
+                );
+            } else {
+                // Otros casos: usar el mensaje genérico
+                const message = await chatbotController.generateStatusUpdateMessage(order, status, comment, estimatedTime);
+                await chatbotController.sendWhatsAppMessage(order.phone_number, message);
+            }
         }
         
         res.json({ success: true });
     } catch (error) {
+        console.error('Error actualizando pedido:', error);
         res.status(500).json({ error: error.message });
     }
 });

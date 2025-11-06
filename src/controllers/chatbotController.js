@@ -95,6 +95,10 @@ class ChatbotController {
                     responseMessage = await this.handleConfirmation(phoneNumber, messageBody);
                     break;
                 
+                case 'awaiting_client_confirmation':
+                    responseMessage = await this.handleClientConfirmation(phoneNumber, messageBody);
+                    break;
+                
                 default:
                     responseMessage = await this.handleInitialState(phoneNumber, messageBody);
                     break;
@@ -716,6 +720,151 @@ Responde:
 
         await this.sendWhatsAppMessage(phoneNumber, message);
         await ConversationService.updateConversationState(phoneNumber, 'awaiting_confirmation');
+    }
+
+    // Enviar mensaje de rechazo con opción de resubir
+    async sendRejectionMessage(phoneNumber, orderData) {
+        const { orderId, rejectReason } = orderData;
+        
+        // Obtener la conversación para recuperar la URL del formulario
+        const conversation = await ConversationService.getOrCreateConversation(phoneNumber);
+        
+        let message = `❌ *Tu pedido ha sido revisado y fue rechazado por el motivo siguiente:*
+
+"${rejectReason}"
+
+Por favor, revisa tu archivo, corrige los detalles y vuelve a subirlo.`;
+
+        // Agregar la URL si existe
+        if (conversation && conversation.web_form_url) {
+            message += `\n\nUsa el mismo enlace que utilizaste anteriormente:\n${conversation.web_form_url}`;
+        } else {
+            message += `\n\nEl mismo enlace que usaste anteriormente sigue activo. Puedes usarlo para subir tu archivo corregido.`;
+        }
+
+        await this.sendWhatsAppMessage(phoneNumber, message);
+        // Mantener el estado awaiting_web_upload para que pueda resubir
+        await ConversationService.updateConversationState(phoneNumber, 'awaiting_web_upload');
+    }
+
+    // Enviar mensaje de aceptación con cotización
+    async sendAcceptanceMessage(phoneNumber, orderData) {
+        const { orderId, cost, comment, serviceType, files, specifications } = orderData;
+        
+        // Construir descripción de archivos
+        let filesDescription = '';
+        if (files && files.length > 0) {
+            filesDescription = `estos son los archivos adjuntos: ${files.map(f => f.originalname || f).join(', ')}`;
+        }
+        
+        // Construir descripción del cliente
+        let clientDescription = '';
+        if (specifications) {
+            clientDescription = `usted quiere: ${specifications}`;
+        }
+        
+        let message = `✅ *Tu pedido ha sido aceptado.*
+
+📋 *Resumen de tu pedido:*
+🔧 *Servicio:* ${this.getServiceDisplayName(serviceType)}`;
+
+        if (filesDescription) {
+            message += `\n📁 *Archivos:* ${filesDescription}`;
+        }
+        
+        if (clientDescription) {
+            message += `\n💬 *Descripción:* ${clientDescription}`;
+        }
+        
+        message += `\n💰 *Precio total:* S/ ${cost}`;
+        
+        if (comment) {
+            message += `\n📝 *Comentario del especialista:* ${comment}`;
+        }
+        
+        message += `\n\n*¿Está de acuerdo?*
+        
+Responde:
+*1* ✅ Para aceptar el pedido
+*2* ❌ Para cancelar el pedido`;
+
+        await this.sendWhatsAppMessage(phoneNumber, message);
+        await ConversationService.updateConversationState(phoneNumber, 'awaiting_client_confirmation');
+    }
+
+    // Obtener nombre de servicio para mostrar
+    getServiceDisplayName(serviceType) {
+        const names = {
+            'corte_laser': 'Corte Láser',
+            'ploteo': 'Ploteo',
+            'impresion_3d': 'Impresión 3D',
+            'otros': 'Otros Servicios'
+        };
+        return names[serviceType] || serviceType;
+    }
+
+    // Manejar confirmación del cliente (confirmar/rechazar cotización)
+    async handleClientConfirmation(phoneNumber, messageBody) {
+        const normalizedMessage = messageBody.trim();
+        
+        if (normalizedMessage === '1' || normalizedMessage.toLowerCase() === 'confirmar') {
+            // Cliente acepta el pedido
+            const orders = await OrderService.getOrdersByPhone(phoneNumber);
+            const lastOrder = orders[0]; // El más reciente
+            
+            if (lastOrder) {
+                // Cambiar estado a iniciado
+                await OrderService.updateOrderToInitiated(lastOrder.id);
+                
+                await ConversationService.updateConversationState(phoneNumber, 'completed');
+                
+                return `✅ *Pedido aceptado.*
+
+Gracias por tu decisión, confirmaste tu pedido.
+
+🛠️ *En este momento iniciaremos con la elaboración.*
+
+Te notificaremos cuando esté listo para recoger.`;
+            }
+            
+        } else if (normalizedMessage === '2' || normalizedMessage.toLowerCase() === 'rechazar') {
+            // Cliente rechaza el pedido
+            await ConversationService.updateConversationState(phoneNumber, 'completed');
+            
+            return `❌ *Pedido cancelado.*
+
+Lamentamos tu decisión, no se pudo concretar el pedido.
+
+Nos veremos en otra oportunidad.`;
+            
+        } else {
+            // Respuesta no válida
+            return `Por favor, responde solo:
+✅ *"confirmar"* - Para aceptar el pedido
+❌ *"rechazar"* - Para cancelar el pedido`;
+        }
+    }
+
+    // Enviar mensaje cuando el pedido está terminado
+    async sendOrderCompletedMessage(phoneNumber, data) {
+        let message = `✅ *Tu pedido está listo para recoger.*`;
+        
+        if (data.comment && data.comment.trim()) {
+            message += `\n\n📝 *Mensaje del equipo:* ${data.comment}`;
+        }
+        
+        message += `\n\n💰 *Puede realizar el pago del pedido para su recojo respectivo.*
+
+Aquí le dejamos los diversos métodos de pago:
+
+📱 *Yape:* 999999999
+🏦 *Cuenta BCP:* 19193200962025  
+🏦 *Cuenta Interbank:* 19193200963024
+💵 *Pago en efectivo* al momento de la entrega
+
+*Gracias por su preferencia, ESIAD Proyectos le estará esperando juntamente con su pedido.*`;
+
+        await this.sendWhatsAppMessage(phoneNumber, message);
     }
 }
 

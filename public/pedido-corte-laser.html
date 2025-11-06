@@ -305,47 +305,24 @@
                     <div id="fileList" class="file-list"></div>
                 </div>
 
-                <!-- Especificaciones -->
+                <!-- Comentarios Opcionales -->
                 <div class="section">
-                    <h3>⚙️ Especificaciones del Corte</h3>
+                    <h3>💬 Comentarios Adicionales (Opcional)</h3>
                     
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="material">Material *</label>
-                            <select id="material" name="material" required>
-                                <option value="">Selecciona el material</option>
-                                <option value="acero">Acero al Carbono</option>
-                                <option value="acero_inoxidable">Acero Inoxidable</option>
-                                <option value="aluminio">Aluminio</option>
-                                <option value="cobre">Cobre</option>
-                                <option value="bronce">Bronce</option>
-                                <option value="madera">Madera</option>
-                                <option value="acrilico">Acrílico</option>
-                                <option value="otro">Otro (especificar)</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="espesor">Espesor (mm) *</label>
-                            <input type="number" id="espesor" name="espesor" step="0.1" min="0.1" max="50" placeholder="ej: 3.5" required>
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="dimensiones">Dimensiones de la Lámina *</label>
-                            <input type="text" id="dimensiones" name="dimensiones" placeholder="ej: 100x200mm o 500x300cm" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="cantidad">Cantidad de Piezas *</label>
-                            <input type="number" id="cantidad" name="cantidad" min="1" placeholder="ej: 5" required>
-                        </div>
-                    </div>
-
                     <div class="form-group">
-                        <label for="comentarios">Comentarios Adicionales</label>
-                        <textarea id="comentarios" name="comentarios" rows="4" placeholder="Instrucciones especiales, acabado requerido, urgencia, etc."></textarea>
+                        <label for="comentarios">Descripción o instrucciones especiales</label>
+                        <textarea id="comentarios" name="comentarios" rows="6" placeholder="Puedes incluir detalles sobre:
+• Material y espesor deseado
+• Dimensiones específicas
+• Cantidad de piezas
+• Acabado requerido
+• Urgencia del pedido
+• Cualquier instrucción especial
+
+Si no tienes comentarios adicionales, puedes dejar este campo vacío."></textarea>
+                        <p style="color: #666; margin-top: 8px; font-size: 0.9em;">
+                            ℹ️ Este campo es completamente opcional. Nuestro equipo técnico analizará tus archivos y se pondrá en contacto contigo para confirmar todos los detalles.
+                        </p>
                     </div>
                 </div>
 
@@ -513,39 +490,9 @@
         document.getElementById('uploadForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            // Validaciones completas
+            // Validación simple: solo requiere archivos
             if (selectedFiles.length === 0) {
-                showError('Por favor selecciona al menos un archivo.');
-                return;
-            }
-
-            // Validar campos requeridos
-            const material = document.getElementById('material').value.trim();
-            const espesor = document.getElementById('espesor').value.trim();
-            const dimensiones = document.getElementById('dimensiones').value.trim();
-            const cantidad = document.getElementById('cantidad').value.trim();
-
-            if (!material) {
-                showError('Por favor especifica el material.');
-                document.getElementById('material').focus();
-                return;
-            }
-
-            if (!espesor) {
-                showError('Por favor especifica el espesor.');
-                document.getElementById('espesor').focus();
-                return;
-            }
-
-            if (!dimensiones) {
-                showError('Por favor especifica las dimensiones.');
-                document.getElementById('dimensiones').focus();
-                return;
-            }
-
-            if (!cantidad || isNaN(cantidad) || parseInt(cantidad) <= 0) {
-                showError('Por favor especifica una cantidad válida.');
-                document.getElementById('cantidad').focus();
+                showError('Por favor selecciona al menos un archivo DWG, DXF o PDF.');
                 return;
             }
 
@@ -557,13 +504,10 @@
                 formData.append('files', file);
             });
 
-            // Añadir especificaciones
+            // Añadir comentarios (opcional)
+            const comentarios = document.getElementById('comentarios').value.trim();
             const specifications = {
-                material: document.getElementById('material').value,
-                espesor: document.getElementById('espesor').value + 'mm',
-                dimensiones: document.getElementById('dimensiones').value,
-                cantidad: parseInt(document.getElementById('cantidad').value),
-                comentarios: document.getElementById('comentarios').value
+                comentarios: comentarios || '' // Si está vacío, se envía string vacío
             };
 
             formData.append('specifications', JSON.stringify(specifications));

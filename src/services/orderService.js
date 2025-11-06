@@ -150,6 +150,60 @@ class OrderService {
             client.release();
         }
     }
+
+    // Actualizar revisión completa con costo
+    static async updateOrderReview(orderId, status, cost = null, comment = '') {
+        const client = await pool.connect();
+        
+        try {
+            let query, params;
+            
+            if (cost !== null) {
+                // Aceptado con costo
+                query = 'UPDATE orders SET status = $1, worker_review_status = $1, estimated_cost = $2, worker_comment = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4';
+                params = [status, cost, comment, orderId];
+            } else {
+                // Rechazado sin costo
+                query = 'UPDATE orders SET status = $1, worker_review_status = $1, worker_comment = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3';
+                params = [status, comment, orderId];
+            }
+            
+            const result = await client.query(query, params);
+            return result.rowCount > 0;
+        } finally {
+            client.release();
+        }
+    }
+
+    // Actualizar pedido a iniciado cuando cliente confirma
+    static async updateOrderToInitiated(orderId) {
+        const client = await pool.connect();
+        
+        try {
+            const result = await client.query(
+                'UPDATE orders SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+                ['iniciado', orderId]
+            );
+            return result.rowCount > 0;
+        } finally {
+            client.release();
+        }
+    }
+
+    // Actualizar pedido con comentario (para completar pedidos)
+    static async updateOrderWithComment(orderId, status, comment = '', estimatedTime = '') {
+        const client = await pool.connect();
+        
+        try {
+            const result = await client.query(
+                'UPDATE orders SET status = $1, worker_comment = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3',
+                [status, comment, orderId]
+            );
+            return result.rowCount > 0;
+        } finally {
+            client.release();
+        }
+    }
 }
 
 module.exports = OrderService;
