@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESIAD - Panel Administrativo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(135deg, #4a90a4 0%, #357a8a 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+        }
+
+        .logo-section {
+            padding: 25px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .logo {
+            background: white;
+            color: #4a90a4;
+            width: 80px;
+            height: 80px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.8em;
+            margin: 0 auto 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .company-info h2 {
+            font-size: 1.2em;
+            margin-bottom: 5px;
+        }
+
+        .company-info p {
+            opacity: 0.8;
+            font-size: 0.9em;
+        }
+
+        .nav-menu {
+            flex: 1;
+            padding: 20px 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 25px;
+            color: white;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .nav-item:hover {
+            background: rgba(255,255,255,0.1);
+            border-left-color: white;
+        }
+
+        .nav-item.active {
+            background: rgba(255,255,255,0.15);
+            border-left-color: #fff;
+        }
+
+        .nav-item i {
+            width: 24px;
+            margin-right: 15px;
+            font-size: 1.1em;
+        }
+
+        /* MAIN CONTENT */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .top-header {
+            background: white;
+            padding: 20px 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-title {
+            font-size: 1.8em;
+            color: #2c3e50;
+            font-weight: 600;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4a90a4, #357a8a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .user-details h4 {
+            color: #2c3e50;
+            font-size: 1em;
+            margin-bottom: 2px;
+        }
+
+        .user-details span {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+
+        /* CONTENT AREA */
+        .content-area {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        /* ORDERS GRID */
+        .orders-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .order-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border-left: 4px solid #4a90a4;
+        }
+
+        .order-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .order-number {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .order-status {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-solicitado {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-aceptado {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-iniciado {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-terminado {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .order-info {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .info-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+            color: #5a6c7d;
+        }
+
+        .info-icon {
+            width: 16px;
+            text-align: center;
+        }
+
+        /* MODAL STYLES */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 3% auto;
+            padding: 0;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: modalSlide 0.3s ease-out;
+        }
+
+        @keyframes modalSlide {
+            from {
+                opacity: 0;
+                transform: translateY(-50px) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #4a90a4, #357a8a);
+            color: white;
+            padding: 25px 30px;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .close {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .close:hover {
+            opacity: 0.7;
+        }
+
+        .modal-body {
+            padding: 30px;
+        }
+
+        .detail-section {
+            margin-bottom: 25px;
+        }
+
+        .detail-section h3 {
+            color: #2c3e50;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .detail-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: start;
+            gap: 12px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .detail-icon {
+            width: 20px;
+            color: #4a90a4;
+            font-weight: bold;
+        }
+
+        .detail-content {
+            flex: 1;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            color: #6c757d;
+            line-height: 1.4;
+        }
+
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 15px;
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .file-item:hover {
+            border-color: #4a90a4;
+            background: #f8f9fa;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 2px solid #f0f0f0;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.95em;
+        }
+
+        .btn-accept {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+        }
+
+        .btn-reject {
+            background: linear-gradient(135deg, #dc3545, #e74c3c);
+            color: white;
+        }
+
+        .btn-complete {
+            background: linear-gradient(135deg, #007bff, #0056b3);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #4a90a4;
+        }
+
+        .form-group textarea {
+            height: 100px;
+            resize: vertical;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 15px;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        .btn-modal-cancel {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-modal-submit {
+            background: #4a90a4;
+            color: white;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 250px;
+            }
+            
+            .orders-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .modal-content {
+                width: 95%;
+                margin: 5% auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <div class="logo-section">
+            <div class="logo">E</div>
+            <div class="company-info">
+                <h2>ESIAD ARQ</h2>
+                <p>DISEÑO Y FABRICACION DIGITAL</p>
+            </div>
+        </div>
+        
+        <nav class="nav-menu">
+            <a href="#" class="nav-item active">
+                <i class="info-icon">📊</i>
+                Dashboard
+            </a>
+            <a href="#" class="nav-item">
+                <i class="info-icon">📋</i>
+                Pedidos
+            </a>
+            <a href="#" class="nav-item">
+                <i class="info-icon">📚</i>
+                Historial
+            </a>
+            <a href="#" class="nav-item">
+                <i class="info-icon">🔔</i>
+                Notificaciones
+            </a>
+            <a href="#" class="nav-item">
+                <i class="info-icon">👥</i>
+                Clientes
+            </a>
+        </nav>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+        <!-- TOP HEADER -->
+        <div class="top-header">
+            <h1 class="page-title">PEDIDOS RECIENTES</h1>
+            <div class="user-info">
+                <div class="user-avatar">ES</div>
+                <div class="user-details">
+                    <h4>ESIAD SAC</h4>
+                    <span>Admin</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENT AREA -->
+        <div class="content-area">
+            <div id="ordersContainer" class="orders-grid">
+                <!-- Los pedidos se cargarán aquí -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETALLE DE PEDIDO -->
+    <div id="detail-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="detail-title">Detalle del Pedido</h2>
+                <span class="close" onclick="closeDetailModal()">&times;</span>
+            </div>
+            <div class="modal-body" id="detail-body">
+                <!-- Contenido del pedido se carga aquí -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ACEPTAR PEDIDO -->
+    <div id="accept-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">✅ Aceptar Pedido</h3>
+                <span class="close" onclick="closeModal('accept-modal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form class="modal-form">
+                    <input type="hidden" id="accept-order-id">
+                    
+                    <div class="form-group">
+                        <label for="modal-cost">💰 Costo del pedido (S/) *</label>
+                        <input type="number" id="modal-cost" step="0.01" placeholder="Ej: 150.00" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="modal-accept-comment">📝 Comentarios adicionales (opcional)</label>
+                        <textarea id="modal-accept-comment" placeholder="Ej: El pedido estará listo en 2 días hábiles"></textarea>
+                    </div>
+                </form>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-modal-cancel" onclick="closeModal('accept-modal')">Cancelar</button>
+                    <button type="button" class="btn btn-modal-submit" onclick="submitAcceptOrder()">✅ Aceptar Pedido</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RECHAZAR PEDIDO -->
+    <div id="reject-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">❌ Rechazar Pedido</h3>
+                <span class="close" onclick="closeModal('reject-modal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form class="modal-form">
+                    <input type="hidden" id="reject-order-id">
+                    
+                    <div class="form-group">
+                        <label for="modal-reject-reason">📝 Motivo del rechazo *</label>
+                        <textarea id="modal-reject-reason" placeholder="Ej: Las especificaciones del archivo no están claras" required></textarea>
+                    </div>
+                </form>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-modal-cancel" onclick="closeModal('reject-modal')">Cancelar</button>
+                    <button type="button" class="btn btn-modal-submit" onclick="submitRejectOrder()">❌ Rechazar Pedido</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let orders = [];
+
+        // Cargar pedidos al iniciar
+        window.onload = function() {
+            loadOrders();
+        };
+
+        async function loadOrders() {
+            try {
+                const response = await fetch('/api/orders');
+                orders = await response.json();
+                renderOrderCards();
+            } catch (error) {
+                console.error('Error cargando pedidos:', error);
+            }
+        }
+
+        function renderOrderCards() {
+            const container = document.getElementById('ordersContainer');
+            
+            const ordersHTML = orders.map(order => `
+                <div class="order-card" onclick="showOrderDetail(${order.id})">
+                    <div class="order-header">
+                        <div class="order-number">PEDIDO #${order.id}</div>
+                        <div class="order-status ${getStatusClass(order.status)}">
+                            ${order.status}
+                        </div>
+                    </div>
+                    <div class="order-info">
+                        <div class="info-row">
+                            <span class="info-icon">👤</span>
+                            <span>Cliente: ${order.phone || 'No especificado'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-icon">🔧</span>
+                            <span>${getServiceName(order.service_type)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-icon">📅</span>
+                            <span>${formatDate(order.created_at)}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = ordersHTML;
+        }
+
+        function getStatusClass(status) {
+            const statusMap = {
+                'Solicitado': 'status-solicitado',
+                'solicitado': 'status-solicitado',
+                'Aceptado': 'status-aceptado',
+                'aceptado': 'status-aceptado',
+                'Iniciado': 'status-iniciado',
+                'iniciado': 'status-iniciado',
+                'Terminado': 'status-terminado',
+                'terminado': 'status-terminado'
+            };
+            return statusMap[status] || 'status-solicitado';
+        }
+
+        function getServiceName(serviceType) {
+            const names = {
+                'corte_laser': '✂️ Corte Láser',
+                'ploteo': '🖨️ Ploteo',
+                'impresion_3d': '🏗️ Impresión 3D',
+                'otros': '🔧 Otros Servicios'
+            };
+            return names[serviceType] || serviceType;
+        }
+
+        function formatDate(dateString) {
+            return new Date(dateString).toLocaleString('es-ES');
+        }
+
+        function showOrderDetail(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            document.getElementById('detail-title').textContent = `Pedido #${order.id}`;
+            
+            const detailBody = document.getElementById('detail-body');
+            detailBody.innerHTML = `
+                <div class="detail-section">
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <span class="detail-icon">📱</span>
+                            <div class="detail-content">
+                                <div class="detail-label">Cliente:</div>
+                                <div class="detail-value">${order.phone || 'No especificado'}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="detail-item">
+                            <span class="detail-icon">🔧</span>
+                            <div class="detail-content">
+                                <div class="detail-label">Servicio:</div>
+                                <div class="detail-value">${getServiceName(order.service_type)}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="detail-item">
+                            <span class="detail-icon">📝</span>
+                            <div class="detail-content">
+                                <div class="detail-label">Comentarios:</div>
+                                <div class="detail-value">${order.comments || 'Sin comentarios'}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="detail-item">
+                            <span class="detail-icon">📁</span>
+                            <div class="detail-content">
+                                <div class="detail-label">Archivos subidos:</div>
+                                <div class="detail-value">
+                                    <div class="file-list">
+                                        ${getFileList(order.file_paths)}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="detail-item">
+                            <span class="detail-icon">📅</span>
+                            <div class="detail-content">
+                                <div class="detail-label">Fecha:</div>
+                                <div class="detail-value">${formatDate(order.created_at)}</div>
+                            </div>
+                        </div>
+                        
+                        ${order.estimated_cost ? `
+                        <div class="detail-item">
+                            <span class="detail-icon">💰</span>
+                            <div class="detail-content">
+                                <div class="detail-label">Costo estimado:</div>
+                                <div class="detail-value">S/ ${order.estimated_cost}</div>
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+                
+                ${getActionButtonsForModal(order)}
+            `;
+            
+            document.getElementById('detail-modal').style.display = 'block';
+        }
+
+        function getFileList(filePaths) {
+            if (!filePaths) return '<span style="color: #6c757d;">No hay archivos</span>';
+            
+            try {
+                const files = JSON.parse(filePaths);
+                return files.map(file => `
+                    <div class="file-item">
+                        <span class="info-icon">📄</span>
+                        <span>${file.filename} (${(file.size / (1024*1024)).toFixed(2)} MB)</span>
+                        <a href="/uploads/${file.filename}" target="_blank" style="margin-left: auto; color: #4a90a4;">Ver</a>
+                    </div>
+                `).join('');
+            } catch (e) {
+                return '<span style="color: #6c757d;">Error al cargar archivos</span>';
+            }
+        }
+
+        function getActionButtonsForModal(order) {
+            if (order.status === 'Solicitado' || order.status === 'solicitado') {
+                return `
+                    <div class="action-buttons">
+                        <button class="btn btn-accept" onclick="openAcceptModalFromDetail(${order.id})">✅ Aceptar Pedido</button>
+                        <button class="btn btn-reject" onclick="openRejectModalFromDetail(${order.id})">❌ Rechazar Pedido</button>
+                    </div>
+                `;
+            } else if (order.status === 'iniciado' || order.status === 'Iniciado') {
+                return `
+                    <div class="action-buttons">
+                        <button class="btn btn-complete" onclick="completeOrderFromDetail(${order.id})">✅ Marcar como Terminado</button>
+                    </div>
+                `;
+            }
+            return '';
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').style.display = 'none';
+        }
+
+        function openAcceptModalFromDetail(orderId) {
+            closeDetailModal();
+            openAcceptModal(orderId);
+        }
+
+        function openRejectModalFromDetail(orderId) {
+            closeDetailModal();
+            openRejectModal(orderId);
+        }
+
+        function openAcceptModal(orderId) {
+            document.getElementById('accept-modal').style.display = 'block';
+            document.getElementById('accept-order-id').value = orderId;
+        }
+
+        function openRejectModal(orderId) {
+            document.getElementById('reject-modal').style.display = 'block';
+            document.getElementById('reject-order-id').value = orderId;
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            // Clear form fields
+            const modal = document.getElementById(modalId);
+            const inputs = modal.querySelectorAll('input, textarea');
+            inputs.forEach(input => input.value = '');
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const detailModal = document.getElementById('detail-modal');
+            const acceptModal = document.getElementById('accept-modal');
+            const rejectModal = document.getElementById('reject-modal');
+            
+            if (event.target === detailModal) {
+                closeDetailModal();
+            }
+            if (event.target === acceptModal) {
+                closeModal('accept-modal');
+            }
+            if (event.target === rejectModal) {
+                closeModal('reject-modal');
+            }
+        }
+
+        async function submitAcceptOrder() {
+            const orderId = document.getElementById('accept-order-id').value;
+            const cost = document.getElementById('modal-cost').value;
+            const comment = document.getElementById('modal-accept-comment').value;
+
+            if (!cost || isNaN(cost) || parseFloat(cost) <= 0) {
+                alert('❌ Por favor ingresa un costo válido');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/orders/${orderId}/review`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        reviewStatus: 'aceptado',
+                        cost: parseFloat(cost),
+                        comment: comment.trim()
+                    })
+                });
+
+                if (response.ok) {
+                    closeModal('accept-modal');
+                    await loadOrders();
+                    alert(`✅ Pedido #${orderId} aceptado. Se envió cotización al cliente.`);
+                } else {
+                    alert('❌ Error aceptando el pedido');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ Error de conexión');
+            }
+        }
+
+        async function submitRejectOrder() {
+            const orderId = document.getElementById('reject-order-id').value;
+            const rejectReason = document.getElementById('modal-reject-reason').value;
+
+            if (!rejectReason.trim()) {
+                alert('❌ Por favor especifica el motivo del rechazo');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/orders/${orderId}/review`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        reviewStatus: 'rechazado',
+                        rejectReason: rejectReason.trim()
+                    })
+                });
+
+                if (response.ok) {
+                    closeModal('reject-modal');
+                    await loadOrders();
+                    alert(`❌ Pedido #${orderId} rechazado. Se notificó al cliente.`);
+                } else {
+                    alert('❌ Error rechazando el pedido');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ Error de conexión');
+            }
+        }
+
+        async function completeOrder(orderId) {
+            const finalMessage = document.getElementById(`final-message-${orderId}`).value;
+
+            try {
+                const response = await fetch(`/api/orders/${orderId}/update`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        status: 'terminado',
+                        comment: finalMessage || '',
+                        workerAction: 'complete'
+                    })
+                });
+
+                if (response.ok) {
+                    await loadOrders();
+                    alert(`✅ Pedido #${orderId} marcado como terminado. Se envió notificación de recojo al cliente.`);
+                } else {
+                    alert('❌ Error completando el pedido');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ Error de conexión');
+            }
+        }
+
+        async function completeOrderFromDetail(orderId) {
+            try {
+                const response = await fetch(`/api/orders/${orderId}/update`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        status: 'terminado',
+                        comment: '',
+                        workerAction: 'complete'
+                    })
+                });
+
+                if (response.ok) {
+                    closeDetailModal();
+                    await loadOrders();
+                    alert(`✅ Pedido #${orderId} marcado como terminado. Se envió notificación de recojo al cliente.`);
+                } else {
+                    alert('❌ Error completando el pedido');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ Error de conexión');
+            }
+        }
+    </script>
+</body>
+</html>

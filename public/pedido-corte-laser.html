@@ -282,20 +282,20 @@
 
         <div class="content">
             <!-- Descarga de Plantilla -->
-            <div class="section">
+            <div class="section" id="templateSection">
                 <h3>📎 Plantilla DWG (Opcional)</h3>
-                <a href="/files/corte1.dwg" class="template-download" download>
+                <a href="/files/ModeloCorte.dwg" class="template-download" download>
                     📥 Descargar Plantilla Base
                 </a>
                 <p style="color: #666; margin-top: 10px;">
-                    Descarga nuestra plantilla, edítala según tus necesidades y súbela aquí.
+                    Descarga nuestra plantilla oficial de ESIAD, edítala según tus necesidades y súbela aquí.
                 </p>
             </div>
 
             <form id="uploadForm">
                 <!-- Upload de Archivos -->
                 <div class="section">
-                    <h3>📁 Subir Archivos de Diseño</h3>
+                    <h3>📁 Subir Archivos</h3>
                     <div class="file-upload-area" onclick="document.getElementById('fileInput').click()">
                         <div class="upload-icon">☁️</div>
                         <h4>Arrastra tus archivos aquí o haz clic para seleccionar</h4>
@@ -307,27 +307,19 @@
 
                 <!-- Comentarios Opcionales -->
                 <div class="section">
-                    <h3>💬 Comentarios Adicionales (Opcional)</h3>
-                    
+                    <h3>💬 Comentarios:</h3>
+                    <p style="color: #666; margin-top: 10px;">
+                    Si deseas enviar algun comentario, puedes hacerlo aquí:
+                </p>
                     <div class="form-group">
-                        <label for="comentarios">Descripción o instrucciones especiales</label>
-                        <textarea id="comentarios" name="comentarios" rows="6" placeholder="Puedes incluir detalles sobre:
-• Material y espesor deseado
-• Dimensiones específicas
-• Cantidad de piezas
-• Acabado requerido
-• Urgencia del pedido
-• Cualquier instrucción especial
-
-Si no tienes comentarios adicionales, puedes dejar este campo vacío."></textarea>
-                        <p style="color: #666; margin-top: 8px; font-size: 0.9em;">
-                            ℹ️ Este campo es completamente opcional. Nuestro equipo técnico analizará tus archivos y se pondrá en contacto contigo para confirmar todos los detalles.
-                        </p>
+                        <label for="comentarios"></label>
+                        <textarea id="comentarios" name="comentarios" rows="6"></textarea>
+                        
                     </div>
                 </div>
 
                 <button type="submit" id="submitBtn" class="submit-btn">
-                    🚀 Enviar Pedido de Corte Láser
+                    🚀 Enviar Pedido
                 </button>
             </form>
 
@@ -339,7 +331,7 @@ Si no tienes comentarios adicionales, puedes dejar este campo vacío."></textare
 
             <div class="success-message" id="successMessage">
                 <h3>✅ ¡Pedido Enviado Exitosamente!</h3>
-                <p>Tu solicitud ha sido recibida. Te notificaremos por WhatsApp cuando un especialista revise tu diseño.</p>
+                <p>Tu solicitud ha sido recibida. Te notificaremos por WhatsApp cuando un especialista revise tus archivos.</p>
             </div>
 
             <div class="error-message" id="errorMessage">
@@ -529,6 +521,8 @@ Si no tienes comentarios adicionales, puedes dejar este campo vacío."></textare
                 if (response.ok) {
                     document.getElementById('loading').classList.remove('show');
                     document.getElementById('successMessage').style.display = 'block';
+                    // Ocultar la sección de plantilla DWG
+                    document.getElementById('templateSection').style.display = 'none';
                 } else {
                     throw new Error(result.error || 'Error al enviar el pedido');
                 }

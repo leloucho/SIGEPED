@@ -28,14 +28,14 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-    // Permitir solo archivos DWG, DXF y PDF
-    const allowedTypes = ['.dwg', '.dxf', '.pdf'];
+    // Permitir archivos para corte láser y ploteo
+    const allowedTypes = ['.dwg', '.dxf', '.pdf', '.jpg', '.jpeg', '.png', '.ai', '.eps'];
     const fileExtension = path.extname(file.originalname).toLowerCase();
     
     if (allowedTypes.includes(fileExtension)) {
         cb(null, true);
     } else {
-        cb(new Error('Tipo de archivo no soportado. Solo DWG, DXF y PDF.'), false);
+        cb(new Error('Tipo de archivo no soportado. Formatos permitidos: DWG, DXF, PDF, JPG, PNG, AI, EPS.'), false);
     }
 };
 
@@ -56,6 +56,9 @@ app.use(express.static('public'));
 
 // Servir archivos de templates para WhatsApp
 app.use('/files', express.static('templates'));
+
+// Servir archivos subidos desde la carpeta uploads
+app.use('/uploads', express.static(uploadDir));
 
 // Middleware para logging
 app.use((req, res, next) => {
@@ -81,6 +84,15 @@ app.get('/pedido/corte-laser', (req, res) => {
         return res.status(400).send('Token requerido');
     }
     res.sendFile(path.join(__dirname, '../public/pedido-corte-laser.html'));
+});
+
+// Ruta para formulario de ploteo
+app.get('/pedido/ploteo', (req, res) => {
+    const token = req.query.token;
+    if (!token) {
+        return res.status(400).send('Token requerido');
+    }
+    res.sendFile(path.join(__dirname, '../public/pedido-ploteo.html'));
 });
 
 // Endpoint para upload de archivos desde el formulario web
@@ -165,6 +177,111 @@ app.post('/api/upload-files', upload.array('files', 10), async (req, res) => {
     }
 });
 
+// Endpoint para upload de archivos desde el formulario de ploteo
+app.post('/api/upload-ploteo', upload.array('files', 10), async (req, res) => {
+    try {
+        console.log('--- DEBUG PLOTEO UPLOAD ENDPOINT ---');
+        console.log('Body:', req.body);
+        console.log('Files:', req.files ? req.files.length : 0);
+        
+        const { token, specifications } = req.body;
+        
+        console.log('Token recibido:', token);
+        
+        if (!token) {
+            console.log('ERROR: Token no proporcionado');
+            return res.status(400).json({ error: 'Token requerido' });
+        }
+
+        if (!req.files || req.files.length === 0) {
+            console.log('ERROR: No hay archivos');
+            return res.status(400).json({ error: 'No se subieron archivos' });
+        }
+
+        const ConversationService = require('./services/conversationService');
+        const OrderService = require('./services/orderService');
+
+        console.log('Buscando conversación con token:', token);
+        
+        // Buscar conversación por token
+        const conversation = await ConversationService.getConversationByToken(token);
+        
+        console.log('Conversación encontrada:', conversation);
+        
+        if (!conversation) {
+            console.log('ERROR: Token inválido o expirado');
+            return res.status(404).json({ error: 'Token inválido o expirado' });
+        }
+
+        // Preparar información de archivos
+        const fileNames = req.files.map(file => file.filename);
+        const specsObj = JSON.parse(specifications);
+        
+        // Crear descripción legible de las especificaciones
+        let specsDescription = '';
+        if (specsObj.size) {
+            if (specsObj.size === 'custom') {
+                specsDescription += `Tamaño: ${specsObj.custom_width}x${specsObj.custom_height}mm (personalizado)`;
+            } else {
+                specsDescription += `Tamaño: ${specsObj.size}`;
+            }
+        }
+        if (specsObj.material) specsDescription += ` | Material: ${specsObj.material}`;
+        if (specsObj.colors) specsDescription += ` | Colores: ${specsObj.colors}`;
+        if (specsObj.quantity) specsDescription += ` | Cantidad: ${specsObj.quantity}`;
+        if (specsObj.finishing) specsDescription += ` | Acabado: ${specsObj.finishing}`;
+        if (specsObj.comments) specsDescription += ` | Comentarios: ${specsObj.comments}`;
+
+        // Crear pedido con archivos
+        const order = await OrderService.createOrderWithFiles({
+            phoneNumber: conversation.phone_number,
+            serviceType: 'ploteo',
+            serviceName: 'Ploteo',
+            files: fileNames,
+            specifications: { comentarios: specsDescription },
+            status: 'Solicitado'
+        });
+
+        // Actualizar estado de conversación
+        await ConversationService.updateConversationState(
+            conversation.phone_number, 
+            'awaiting_review_response'
+        );
+
+        // Enviar notificación por WhatsApp
+        console.log(`📱 Preparando notificación para ${conversation.phone_number}`);
+        console.log(`📁 Archivos: ${fileNames.length} archivo(s)`);
+        console.log(`📝 Especificaciones: ${specsDescription}`);
+        
+        try {
+            await chatbotController.sendFileReceivedNotification(
+                conversation.phone_number,
+                {
+                    files: fileNames,
+                    comentarios: specsDescription
+                }
+            );
+            console.log(`✅ Notificación enviada exitosamente a ${conversation.phone_number}`);
+        } catch (notificationError) {
+            console.error(`❌ Error enviando notificación WhatsApp:`, notificationError);
+        }
+
+        console.log(`✅ Pedido de ploteo #${order.id} creado exitosamente`);
+        
+        res.json({ 
+            success: true, 
+            orderId: order.id,
+            message: 'Pedido de ploteo enviado exitosamente' 
+        });
+
+    } catch (error) {
+        console.error('--- ERROR EN PLOTEO UPLOAD ENDPOINT ---');
+        console.error('Error completo:', error);
+        console.error('Stack:', error.stack);
+        res.status(500).json({ error: 'Error interno del servidor: ' + error.message });
+    }
+});
+
 // Endpoint para que el trabajador apruebe/rechace pedidos
 app.post('/api/orders/:id/review', async (req, res) => {
     try {
@@ -221,6 +338,42 @@ app.post('/api/orders/:id/review', async (req, res) => {
         
     } catch (error) {
         console.error('Error en revisión de pedido:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Ruta para iniciar elaboración de un pedido confirmado
+app.post('/api/orders/:id/start-elaboration', async (req, res) => {
+    try {
+        const { status } = req.body;
+        const orderId = req.params.id;
+        
+        console.log(`--- INICIANDO ELABORACIÓN PEDIDO #${orderId} ---`);
+        
+        const OrderService = require('./services/orderService');
+        
+        // Actualizar estado a iniciado
+        await OrderService.updateOrderStatus(orderId, status);
+        
+        // Obtener datos del pedido para enviar notificación
+        const order = await OrderService.getOrderById(orderId);
+        
+        if (order) {
+            // Enviar mensaje de inicio de elaboración
+            const message = `🛠️ *La elaboración de tu pedido ha comenzado.*
+
+📋 *Pedido #${order.id}*
+
+Se hará de la manera más rápida posible.
+
+Te notificaremos cuando esté listo para recoger.`;
+            
+            await chatbotController.sendWhatsAppMessage(order.phone_number, message);
+        }
+        
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error iniciando elaboración:', error);
         res.status(500).json({ error: error.message });
     }
 });

@@ -58,6 +58,7 @@ const initDatabase = async () => {
                 customer_name VARCHAR(100),
                 worker_comment TEXT,
                 estimated_time VARCHAR(50),
+                estimated_cost NUMERIC(12,2),
                 payment_proof TEXT,
                 uploaded_files TEXT,
                 file_upload_timestamp TIMESTAMP,
@@ -67,6 +68,14 @@ const initDatabase = async () => {
             )
         `);
         console.log('Tabla orders creada o ya existe');
+
+        // Asegurar columnas adicionales para instalaciones previas
+        try {
+            await client.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS estimated_cost NUMERIC(12,2)`);
+            console.log('Columna estimated_cost asegurada en tabla orders');
+        } catch (err) {
+            console.warn('No se pudo asegurar la columna estimated_cost:', err.message);
+        }
 
         await client.query('COMMIT');
         console.log('Base de datos inicializada correctamente');

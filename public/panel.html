@@ -133,6 +133,77 @@
             cursor: pointer;
             box-shadow: 0 5px 15px rgba(0,0,0,0.3);
         }
+
+        .filters-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border: 1px solid #dee2e6;
+        }
+
+        .filters-section h3 {
+            margin: 0 0 20px 0;
+            color: #333;
+            text-align: center;
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            align-items: end;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .filter-group label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            background: white;
+        }
+
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: #ee5a24;
+            box-shadow: 0 0 5px rgba(238, 90, 36, 0.3);
+        }
+
+        .btn-clear {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        .btn-clear:hover {
+            background: #5a6268;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+            font-size: 1.1rem;
+        }
     </style>
 </head>
 <body>
@@ -161,6 +232,57 @@
             </div>
         </div>
 
+        <!-- Filtros -->
+        <div class="filters-section">
+            <h3>🔍 Filtros de Búsqueda</h3>
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <label for="statusFilter">📊 Estado:</label>
+                    <select id="statusFilter" onchange="applyFilters()">
+                        <option value="">Todos los estados</option>
+                        <option value="pending">⏳ Pendiente</option>
+                        <option value="approved">✅ Aprobado</option>
+                        <option value="rejected">❌ Rechazado</option>
+                        <option value="completed">🏁 Completado</option>
+                        <option value="in_progress">🔄 En Proceso</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="serviceFilter">🛠️ Servicio:</label>
+                    <select id="serviceFilter" onchange="applyFilters()">
+                        <option value="">Todos los servicios</option>
+                        <option value="corte-laser">🔥 Corte Láser</option>
+                        <option value="ploteo">🖨️ Ploteo</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="phoneSearch">📱 Teléfono Cliente:</label>
+                    <input type="text" id="phoneSearch" placeholder="Ej: 999123456" oninput="applyFilters()">
+                </div>
+
+                <div class="filter-group">
+                    <label for="orderSearch">📦 Nº Pedido:</label>
+                    <input type="text" id="orderSearch" placeholder="Ej: 123" oninput="applyFilters()">
+                </div>
+
+                <div class="filter-group">
+                    <label for="dateFrom">📅 Desde:</label>
+                    <input type="date" id="dateFrom" onchange="applyFilters()">
+                </div>
+
+                <div class="filter-group">
+                    <label for="dateTo">📅 Hasta:</label>
+                    <input type="date" id="dateTo" onchange="applyFilters()">
+                </div>
+
+                <div class="filter-group">
+                    <button class="btn-clear" onclick="clearFilters()">🗑️ Limpiar Filtros</button>
+                </div>
+            </div>
+        </div>
+
         <div id="ordersContainer">
             <div class="loading">🔄 Cargando pedidos...</div>
         </div>
@@ -170,6 +292,7 @@
 
     <script>
         let orders = [];
+        let filteredOrders = [];
 
         async function loadOrders() {
             try {
@@ -182,10 +305,11 @@
                 
                 if (data.success && data.orders) {
                     orders = data.orders;
+                    filteredOrders = [...orders]; // Copia inicial
                     console.log('📦 Pedidos cargados:', orders.length);
                     
                     updateStats();
-                    renderOrders();
+                    applyFilters(); // Aplicar filtros después de cargar
                 } else {
                     throw new Error('Formato de respuesta inválido');
                 }
@@ -198,28 +322,33 @@
         }
 
         function updateStats() {
-            const total = orders.length;
-            const pending = orders.filter(o => !o.worker_review_status || o.worker_review_status === 'pending').length;
-            const approved = orders.filter(o => o.worker_review_status === 'approved').length;
-            const rejected = orders.filter(o => o.worker_review_status === 'rejected').length;
+            // Usar filteredOrders para las estadísticas mostradas
+            const total = filteredOrders.length;
+            const pending = filteredOrders.filter(o => !o.worker_review_status || o.worker_review_status === 'pending').length;
+            const approved = filteredOrders.filter(o => o.worker_review_status === 'approved').length;
+            const rejected = filteredOrders.filter(o => o.worker_review_status === 'rejected').length;
 
-            document.getElementById('totalOrders').textContent = total;
+            document.getElementById('totalOrders').textContent = `${total} / ${orders.length}`;
             document.getElementById('pendingOrders').textContent = pending;
             document.getElementById('approvedOrders').textContent = approved;
             document.getElementById('rejectedOrders').textContent = rejected;
         }
 
         function renderOrders() {
-            console.log('🎨 Renderizando', orders.length, 'pedidos');
+            console.log('🎨 Renderizando', filteredOrders.length, 'pedidos filtrados de', orders.length, 'totales');
             
             const container = document.getElementById('ordersContainer');
             
-            if (orders.length === 0) {
-                container.innerHTML = '<div class="loading">📭 No hay pedidos en el sistema</div>';
+            if (filteredOrders.length === 0) {
+                if (orders.length === 0) {
+                    container.innerHTML = '<div class="loading">📭 No hay pedidos en el sistema</div>';
+                } else {
+                    container.innerHTML = '<div class="no-results">🔍 No se encontraron pedidos que coincidan con los filtros aplicados</div>';
+                }
                 return;
             }
 
-            const ordersHTML = orders.map(order => {
+            const ordersHTML = filteredOrders.map(order => {
                 let specs = {};
                 try {
                     // Si specifications es un string, parsearlo como JSON
@@ -345,6 +474,65 @@
                 console.error('Error:', error);
                 alert('❌ Error al procesar la revisión');
             }
+        }
+
+        // Funciones de filtrado
+        function applyFilters() {
+            const statusFilter = document.getElementById('statusFilter').value;
+            const serviceFilter = document.getElementById('serviceFilter').value;
+            const phoneSearch = document.getElementById('phoneSearch').value.toLowerCase();
+            const orderSearch = document.getElementById('orderSearch').value;
+            const dateFrom = document.getElementById('dateFrom').value;
+            const dateTo = document.getElementById('dateTo').value;
+
+            filteredOrders = orders.filter(order => {
+                // Filtro por estado
+                if (statusFilter) {
+                    const orderStatus = order.worker_review_status || 'pending';
+                    if (orderStatus !== statusFilter) return false;
+                }
+
+                // Filtro por servicio
+                if (serviceFilter && order.service_type !== serviceFilter) {
+                    return false;
+                }
+
+                // Búsqueda por teléfono
+                if (phoneSearch && !order.phone_number.toLowerCase().includes(phoneSearch)) {
+                    return false;
+                }
+
+                // Búsqueda por número de pedido
+                if (orderSearch && !order.id.toString().includes(orderSearch)) {
+                    return false;
+                }
+
+                // Filtro por fecha
+                if (dateFrom || dateTo) {
+                    const orderDate = new Date(order.created_at).toISOString().split('T')[0];
+                    
+                    if (dateFrom && orderDate < dateFrom) return false;
+                    if (dateTo && orderDate > dateTo) return false;
+                }
+
+                return true;
+            });
+
+            updateStats();
+            renderOrders();
+        }
+
+        function clearFilters() {
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('serviceFilter').value = '';
+            document.getElementById('phoneSearch').value = '';
+            document.getElementById('orderSearch').value = '';
+            document.getElementById('dateFrom').value = '';
+            document.getElementById('dateTo').value = '';
+            
+            filteredOrders = [...orders];
+            updateStats();
+            renderOrders();
         }
 
         // Cargar pedidos al inicializar

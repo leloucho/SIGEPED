@@ -190,6 +190,36 @@ class OrderService {
         }
     }
 
+    // Actualizar pedido a rechazado cuando cliente rechaza la cotización
+    static async updateOrderToRejected(orderId) {
+        const client = await pool.connect();
+        
+        try {
+            const result = await client.query(
+                'UPDATE orders SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+                ['rechazado', orderId]
+            );
+            return result.rowCount > 0;
+        } finally {
+            client.release();
+        }
+    }
+
+    // Actualizar pedido a confirmado cuando cliente acepta la cotización
+    static async updateOrderToConfirmed(orderId) {
+        const client = await pool.connect();
+        
+        try {
+            const result = await client.query(
+                'UPDATE orders SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+                ['confirmado', orderId]
+            );
+            return result.rowCount > 0;
+        } finally {
+            client.release();
+        }
+    }
+
     // Actualizar pedido con comentario (para completar pedidos)
     static async updateOrderWithComment(orderId, status, comment = '', estimatedTime = '') {
         const client = await pool.connect();

@@ -122,9 +122,7 @@ class ChatbotController {
         
         return `👋 ¡Hola! Bienvenido a *ESIAD Proyectos SAC*.
 
-Estoy aquí para ayudarte con tus pedidos.
-
-Por favor, elige una de las siguientes opciones:
+Por favor, elige la opción de servicio que deseas solicitar:
 
 1️⃣ *Corte láser*
 2️⃣ *Ploteo*  
@@ -171,11 +169,9 @@ _(Por favor, responde con el número de la opción que deseas.)_`;
                 
                 return `🔥 *¡Perfecto! Seleccionaste Corte Láser*
 
-Para enviar tu archivo DWG:
+Ingresa a este enlace y sigue las instrucciones:
 
-${webFormUrl}
-
-_(Haz clic en el enlace para subir tu archivo)_`;
+${webFormUrl}`;
             
             } else {
                 await ConversationService.updateConversationState(phoneNumber, 'awaiting_files', selectedService);
@@ -186,7 +182,7 @@ _(Haz clic en el enlace para subir tu archivo)_`;
                     // Enviar mensaje con instrucciones actualizadas
                     await this.sendWhatsAppMessage(phoneNumber, `📐 Perfecto, seleccionaste *Corte Láser*.
 
-📎 *Descarga archivo plantilla (opcional):*
+📎 *Descarga archivo plantilla:*
 ${process.env.WEBHOOK_URL.replace('/webhook/whatsapp', '')}/download.html
 
 💡 *Para enviar tu diseño, puedes usar:*
@@ -219,24 +215,39 @@ _Envía tu archivo y especificaciones cuando estés listo._`;
                 }
             
             } else if (selectedService === 'ploteo') {
-                return `🖨️ Perfecto, seleccionaste *Ploteo*.
+                // Verificar si ya existe un token válido para este número
+                const existingConversation = await ConversationService.getOrCreateConversation(phoneNumber);
+                let token, webFormUrl;
+                
+                if (existingConversation.web_token) {
+                    // Usar token existente pero generar URL correcta para ploteo
+                    token = existingConversation.web_token;
+                    webFormUrl = `${process.env.WEBHOOK_URL.replace('/webhook/whatsapp', '')}/pedido/ploteo?token=${token}`;
+                    console.log(`🔄 Usando token existente para ploteo: ${token}`);
+                    
+                    // Actualizar URL en la base de datos para ploteo
+                    await ConversationService.updateConversationState(phoneNumber, 'awaiting_web_upload', selectedService, {
+                        web_token: token,
+                        web_form_url: webFormUrl
+                    });
+                } else {
+                    // Generar nuevo token solo si no existe
+                    token = this.generateUniqueToken(phoneNumber, selectedService);
+                    webFormUrl = `${process.env.WEBHOOK_URL.replace('/webhook/whatsapp', '')}/pedido/ploteo?token=${token}`;
+                    console.log(`🆕 Generando nuevo token para ploteo: ${token}`);
+                    
+                    // Actualizar conversación con token y URL
+                    await ConversationService.updateConversationState(phoneNumber, 'awaiting_web_upload', selectedService, {
+                        web_token: token,
+                        web_form_url: webFormUrl
+                    });
+                }
+                
+                return `🖨️ *¡Perfecto! Seleccionaste Ploteo*
 
-Por favor, proporciona la siguiente información:
+Para un servicio más preciso, Ingresa a este enlace y sigue las instrucciones:
 
-📏 *Tamaño requerido:*
-- A0, A1, A2, A3, A4
-- O dimensiones personalizadas
-
-📎 *Envía tu archivo:*
-- Formato PDF o DWG preferiblemente
-- Resolución mínima 300 DPI
-
-📝 *Especificaciones adicionales:*
-- Tipo de material
-- Colores específicos
-- Cantidad de copias
-
-_Envía toda la información y tu archivo cuando estés listo._`;
+${webFormUrl}`;
             
             } else if (selectedService === 'impresion_3d') {
                 return `🏗️ Perfecto, seleccionaste *Impresión 3D*.
@@ -495,14 +506,31 @@ _Escribe el número de tu elección._`;
     sendWhatsAppMessage(to, message) {
         const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
         
+        console.log(`📤 Intentando enviar mensaje a: ${to}`);
+        console.log(`📄 Mensaje completo que se enviaría:`);
+        console.log(`═══════════════════════════════════════`);
+        console.log(message);
+        console.log(`═══════════════════════════════════════`);
+        
         return client.messages.create({
             from: `whatsapp:${process.env.TWILIO_WHATSAPP_NUMBER}`,
             to: `whatsapp:${to}`,
             body: message
         }).then(message => {
-            console.log(`Mensaje enviado a ${to}: ${message.sid}`);
+            console.log(`✅ Mensaje enviado exitosamente a ${to}: ${message.sid}`);
+            return message;
         }).catch(error => {
-            console.error('Error enviando mensaje:', error);
+            console.error(`❌ Error enviando mensaje a ${to}:`, error);
+            
+            // Si es un error de límite diario, mostrar mensaje amigable
+            if (error.code === 21608 || error.message.includes('daily')) {
+                console.log(`⚠️  LÍMITE DIARIO DE TWILIO ALCANZADO`);
+                console.log(`📱 El mensaje se habría enviado correctamente si hubiera crédito`);
+                console.log(`💰 Recarga tu cuenta de Twilio para continuar enviando mensajes`);
+            }
+            
+            // No lanzar error para que la aplicación continúe funcionando
+            return { sid: 'simulated_' + Date.now() };
         });
     }
 
@@ -610,7 +638,28 @@ Una vez subas tu archivo, recibirás confirmación aquí en WhatsApp.`;
             // Cambiar a flujo tradicional de WhatsApp
             await ConversationService.updateConversationState(phoneNumber, 'awaiting_files');
             
-            return `📱 *Perfecto, enviarás por WhatsApp.*
+            const conversation = await ConversationService.getOrCreateConversation(phoneNumber);
+            
+            if (conversation.selected_service === 'ploteo') {
+                return `📱 *Perfecto, enviarás por WhatsApp.*
+
+🖨️ *Para tu pedido de ploteo, envía:*
+
+📎 **Tu archivo:**
+- PDF (preferible, alta calidad)
+- JPG/PNG (mínimo 300 DPI)
+- Imagen/captura de tu diseño
+
+📝 **Especificaciones que necesito:**
+- Tamaño (A0, A1, A2, A3, A4 o medidas personalizadas)
+- Material (bond, couché, fotográfico, lona, etc.)
+- Colores (B/N, full color, específico)
+- Cantidad de copias
+- Acabado especial (opcional)
+
+_Envía tu archivo y todas las especificaciones cuando estés listo._`;
+            } else {
+                return `📱 *Perfecto, enviarás por WhatsApp.*
 
 💡 *Para enviar tu diseño, puedes usar:*
 
@@ -627,6 +676,7 @@ Una vez subas tu archivo, recibirás confirmación aquí en WhatsApp.`;
 - Cantidad de piezas
 
 _Envía tu archivo y especificaciones cuando estés listo._`;
+            }
         
         } else if (lowerBody.includes('enlace') || lowerBody.includes('link')) {
             const conversation = await ConversationService.getOrCreateConversation(phoneNumber);
@@ -663,17 +713,41 @@ _¡Gracias por usar ESIAD Proyectos SAC!_`;
 
     // Notificar cuando se recibe un archivo desde el formulario web
     async sendFileReceivedNotification(phoneNumber, orderData) {
-        const message = `✅ *¡Archivo recibido correctamente desde el formulario web!*
+        // Determinar el tipo de servicio basado en la conversación
+        const conversation = await ConversationService.getOrCreateConversation(phoneNumber);
+        const serviceType = conversation.selected_service;
+        
+        let serviceIcon = '📁';
+        let serviceName = 'otros servicios';
+        
+        if (serviceType === 'corte_laser') {
+            serviceIcon = '🔥';
+            serviceName = 'corte láser';
+        } else if (serviceType === 'ploteo') {
+            serviceIcon = '🖨️';
+            serviceName = 'ploteo';
+        }
+        
+        // Formatear especificaciones en líneas separadas
+        let formattedSpecs = orderData.comentarios || 'Sin comentarios adicionales';
+        if (orderData.comentarios && orderData.comentarios.includes('|')) {
+            // Separar especificaciones por líneas
+            formattedSpecs = orderData.comentarios
+                .split(' | ')
+                .map(spec => `• ${spec}`)
+                .join('\n');
+        }
+        
+        const message = `✅ *¡Pedido recibido correctamente!*
 
+${serviceIcon} *Servicio:* ${serviceName}
 📁 *Archivos subidos:* ${orderData.files?.length || 0} archivo(s)
-📝 *Especificaciones:* ${orderData.specifications || 'Sin especificaciones'}
+📝 *Especificaciones:*
+${formattedSpecs}
 
-🔍 *Estado:* En revisión por nuestro equipo técnico
+Te notificaremos aquí si tu pedido ha sido aceptado por ESIAD.`;
 
-Te notificaremos aquí cuando tengamos una respuesta sobre la viabilidad de tu proyecto.
-
-_¡Gracias por usar nuestro formulario web!_`;
-
+        console.log(`📱 Enviando notificación de ${serviceType} a ${phoneNumber}`);
         await this.sendWhatsAppMessage(phoneNumber, message);
         await ConversationService.updateConversationState(phoneNumber, 'awaiting_review_response');
     }
@@ -751,16 +825,34 @@ Por favor, revisa tu archivo, corrige los detalles y vuelve a subirlo.`;
     async sendAcceptanceMessage(phoneNumber, orderData) {
         const { orderId, cost, comment, serviceType, files, specifications } = orderData;
         
-        // Construir descripción de archivos
+        // Construir descripción de archivos - solo nombres limpios
         let filesDescription = '';
         if (files && files.length > 0) {
-            filesDescription = `estos son los archivos adjuntos: ${files.map(f => f.originalname || f).join(', ')}`;
+            const cleanFileNames = files.map(f => {
+                const fileName = f.originalname || f;
+                // Limpiar el timestamp del nombre del archivo
+                return fileName.replace(/^\d+-\d+-/, '');
+            });
+            filesDescription = cleanFileNames.join('\n');
         }
         
-        // Construir descripción del cliente
-        let clientDescription = '';
+        // Formatear especificaciones del cliente en líneas separadas
+        let formattedSpecs = '';
         if (specifications) {
-            clientDescription = `usted quiere: ${specifications}`;
+            let cleanSpecs = specifications;
+            if (cleanSpecs.startsWith('comentarios: ')) {
+                cleanSpecs = cleanSpecs.substring(13);
+            }
+            
+            // Si contiene | separadores, formatear en líneas
+            if (cleanSpecs.includes(' | ')) {
+                formattedSpecs = cleanSpecs
+                    .split(' | ')
+                    .map(spec => `• ${spec}`)
+                    .join('\n');
+            } else {
+                formattedSpecs = cleanSpecs.trim();
+            }
         }
         
         let message = `✅ *Tu pedido ha sido aceptado.*
@@ -772,8 +864,8 @@ Por favor, revisa tu archivo, corrige los detalles y vuelve a subirlo.`;
             message += `\n📁 *Archivos:* ${filesDescription}`;
         }
         
-        if (clientDescription) {
-            message += `\n💬 *Descripción:* ${clientDescription}`;
+        if (formattedSpecs) {
+            message += `\n📝 *Especificaciones:*\n${formattedSpecs}`;
         }
         
         message += `\n💰 *Precio total:* S/ ${cost}`;
@@ -813,8 +905,8 @@ Responde:
             const lastOrder = orders[0]; // El más reciente
             
             if (lastOrder) {
-                // Cambiar estado a iniciado
-                await OrderService.updateOrderToInitiated(lastOrder.id);
+                // Cambiar estado a confirmado
+                await OrderService.updateOrderToConfirmed(lastOrder.id);
                 
                 await ConversationService.updateConversationState(phoneNumber, 'completed');
                 
@@ -822,13 +914,21 @@ Responde:
 
 Gracias por tu decisión, confirmaste tu pedido.
 
-🛠️ *En este momento iniciaremos con la elaboración.*
+📋 *Tu pedido es el número #${lastOrder.id}*
 
-Te notificaremos cuando esté listo para recoger.`;
+Te notificaremos cuando el pedido pase a elaboración.`;
             }
             
         } else if (normalizedMessage === '2' || normalizedMessage.toLowerCase() === 'rechazar') {
             // Cliente rechaza el pedido
+            const orders = await OrderService.getOrdersByPhone(phoneNumber);
+            const lastOrder = orders[0]; // El más reciente
+            
+            if (lastOrder) {
+                // Cambiar estado a rechazado
+                await OrderService.updateOrderToRejected(lastOrder.id);
+            }
+            
             await ConversationService.updateConversationState(phoneNumber, 'completed');
             
             return `❌ *Pedido cancelado.*
@@ -853,16 +953,17 @@ Nos veremos en otra oportunidad.`;
             message += `\n\n📝 *Mensaje del equipo:* ${data.comment}`;
         }
         
-        message += `\n\n💰 *Puede realizar el pago del pedido para su recojo respectivo.*
-
-Aquí le dejamos los diversos métodos de pago:
-
-📱 *Yape:* 999999999
-🏦 *Cuenta BCP:* 19193200962025  
-🏦 *Cuenta Interbank:* 19193200963024
-💵 *Pago en efectivo* al momento de la entrega
-
-*Gracias por su preferencia, ESIAD Proyectos le estará esperando juntamente con su pedido.*`;
+        // Agregar el precio del pedido
+        const price = data.price || data.cost || data.estimated_cost;
+        let paymentMessage = '';
+        
+        if (price) {
+            paymentMessage = `\n\n💰 *Total a pagar: S/ ${price}*\n\nPuede realizar el pago del pedido para su recojo respectivo.`;
+        } else {
+            paymentMessage = `\n\n💰 *Puede realizar el pago del pedido para su recojo respectivo.*`;
+        }
+        
+        message += `${paymentMessage}\n\nAquí le dejamos los diversos métodos de pago:\n\n📱 *Yape:* 999999999\n🏦 *Cuenta BCP:* 19193200962025  \n🏦 *Cuenta Interbank:* 19193200963024\n💵 *Pago en efectivo* al momento de la entrega\n\n🕐 *Nuestro horario de atención es:*\n📅 *Domingo a Jueves:* 8:30 AM - 8:30 PM\n📅 *Viernes:* 8:30 AM - 5:00 PM  \n❌ *Sábados:* No trabajamos\n\n*ESIAD agradece su preferencia.*`;
 
         await this.sendWhatsAppMessage(phoneNumber, message);
     }
